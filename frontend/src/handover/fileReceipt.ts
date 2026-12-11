@@ -1,7 +1,20 @@
-export type ReceiptDocument = { materialTitle: string; body: string; revision: number; receivedAt: string }
+export type ReceiptDocument = {
+  materialTitle: string
+  body: string
+  revision: number
+  receivedAt: string
+  /** 下载信封顶层的接班交接 id，用于把复核意见精确回写到那笔原事项。 */
+  handoverId?: string
+  materialId?: string
+  kind?: string
+}
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function optionalString(value: unknown, max = 120): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined
 }
 
 export async function readReceipt(file: File): Promise<ReceiptDocument> {
@@ -17,5 +30,14 @@ export async function readReceipt(file: File): Promise<ReceiptDocument> {
       || typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt))) {
     throw new Error('回执缺少有效标题、正文、版本或领取时间')
   }
-  return { materialTitle, body, revision, receivedAt }
+  return {
+    materialTitle,
+    body,
+    revision,
+    receivedAt,
+    // 内部回执下载的是 { version, ...handover, receipt } 信封；旧版文件没有这些字段时保持可选。
+    handoverId: optionalString(value.id),
+    materialId: optionalString(value.materialId),
+    kind: optionalString(value.receipt.kind, 20),
+  }
 }
